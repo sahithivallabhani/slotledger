@@ -3,6 +3,7 @@ package com.slotledger.resource.controller;
 import com.slotledger.auth.security.JwtAuthenticationFilter;
 import com.slotledger.auth.security.JwtService;
 import com.slotledger.common.error.GlobalExceptionHandler;
+import com.slotledger.common.redis.RateLimiterService;
 import com.slotledger.common.web.RequestIdFilter;
 import com.slotledger.config.SecurityConfig;
 import com.slotledger.resource.dto.ResourceResponse;
@@ -29,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = ResourceController.class)
-@Import({SecurityConfig.class, JwtAuthenticationFilter.class, GlobalExceptionHandler.class, RequestIdFilter.class})
+@Import({ SecurityConfig.class, JwtAuthenticationFilter.class, GlobalExceptionHandler.class, RequestIdFilter.class })
 @ActiveProfiles("test")
 class ResourceControllerTest {
 
@@ -42,10 +43,13 @@ class ResourceControllerTest {
     @MockitoBean
     private JwtService jwtService;
 
+    @MockitoBean
+    private RateLimiterService rateLimiterService;
+
     @Test
     void unauthenticatedListReturnsUnauthorizedApiError() throws Exception {
         mockMvc.perform(get("/api/resources")
-                        .header(RequestIdFilter.REQUEST_ID_HEADER, "req-res-401"))
+                .header(RequestIdFilter.REQUEST_ID_HEADER, "req-res-401"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                 .andExpect(jsonPath("$.requestId").value("req-res-401"));
@@ -55,11 +59,11 @@ class ResourceControllerTest {
     @WithMockUser(roles = "USER")
     void userCannotCreateResource() throws Exception {
         mockMvc.perform(post("/api/resources")
-                        .header(RequestIdFilter.REQUEST_ID_HEADER, "req-res-403")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"code":"LAB-01","name":"Lab 1","description":"Desc","defaultCapacity":2}
-                                """))
+                .header(RequestIdFilter.REQUEST_ID_HEADER, "req-res-403")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"code":"LAB-01","name":"Lab 1","description":"Desc","defaultCapacity":2}
+                        """))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"))
                 .andExpect(jsonPath("$.requestId").value("req-res-403"));
@@ -72,10 +76,10 @@ class ResourceControllerTest {
         when(resourceService.create(any())).thenReturn(created);
 
         mockMvc.perform(post("/api/resources")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"code":"LAB-01","name":"Lab 1","description":"Desc","defaultCapacity":2}
-                                """))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"code":"LAB-01","name":"Lab 1","description":"Desc","defaultCapacity":2}
+                        """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.code").value("LAB-01"));
     }
