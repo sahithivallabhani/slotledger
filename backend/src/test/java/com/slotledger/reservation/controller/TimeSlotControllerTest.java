@@ -3,6 +3,7 @@ package com.slotledger.reservation.controller;
 import com.slotledger.auth.security.JwtAuthenticationFilter;
 import com.slotledger.auth.security.JwtService;
 import com.slotledger.common.error.GlobalExceptionHandler;
+import com.slotledger.common.redis.RateLimiterService;
 import com.slotledger.common.web.RequestIdFilter;
 import com.slotledger.config.SecurityConfig;
 import com.slotledger.reservation.dto.TimeSlotResponse;
@@ -30,64 +31,67 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = TimeSlotController.class)
-@Import({SecurityConfig.class, JwtAuthenticationFilter.class, GlobalExceptionHandler.class, RequestIdFilter.class})
+@Import({ SecurityConfig.class, JwtAuthenticationFilter.class, GlobalExceptionHandler.class, RequestIdFilter.class })
 @ActiveProfiles("test")
 class TimeSlotControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+        @Autowired
+        private MockMvc mockMvc;
 
-    @MockitoBean
-    private TimeSlotService timeSlotService;
+        @MockitoBean
+        private TimeSlotService timeSlotService;
 
-    @MockitoBean
-    private JwtService jwtService;
+        @MockitoBean
+        private JwtService jwtService;
 
-    @Test
-    @WithMockUser(roles = "USER")
-    void userCannotCreateTimeSlot() throws Exception {
-        mockMvc.perform(post("/api/resources/1/time-slots")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"startAt":"2026-12-20T10:00:00Z","endAt":"2026-12-20T11:00:00Z","capacity":2}
-                                """))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
-    }
+        @MockitoBean
+        private RateLimiterService rateLimiterService;
 
-    @Test
-    @WithMockUser(roles = "ADMIN")
-    void adminCanCreateTimeSlot() throws Exception {
-        var slot = new TimeSlotResponse(
-                10L, 1L, "LAB-01",
-                Instant.parse("2026-12-20T10:00:00Z"),
-                Instant.parse("2026-12-20T11:00:00Z"),
-                2, 0, 2);
-        when(timeSlotService.create(any(), any())).thenReturn(slot);
+        @Test
+        @WithMockUser(roles = "USER")
+        void userCannotCreateTimeSlot() throws Exception {
+                mockMvc.perform(post("/api/resources/1/time-slots")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {"startAt":"2026-12-20T10:00:00Z","endAt":"2026-12-20T11:00:00Z","capacity":2}
+                                                """))
+                                .andExpect(status().isForbidden())
+                                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
 
-        mockMvc.perform(post("/api/resources/1/time-slots")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"startAt":"2026-12-20T10:00:00Z","endAt":"2026-12-20T11:00:00Z","capacity":2}
-                                """))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(10))
-                .andExpect(jsonPath("$.availableSpots").value(2));
-    }
+        @Test
+        @WithMockUser(roles = "ADMIN")
+        void adminCanCreateTimeSlot() throws Exception {
+                var slot = new TimeSlotResponse(
+                                10L, 1L, "LAB-01",
+                                Instant.parse("2026-12-20T10:00:00Z"),
+                                Instant.parse("2026-12-20T11:00:00Z"),
+                                2, 0, 2);
+                when(timeSlotService.create(any(), any())).thenReturn(slot);
 
-    @Test
-    @WithMockUser(roles = "USER")
-    void userCanListTimeSlots() throws Exception {
-        var slot = new TimeSlotResponse(
-                10L, 1L, "LAB-01",
-                Instant.parse("2026-12-20T10:00:00Z"),
-                Instant.parse("2026-12-20T11:00:00Z"),
-                2, 0, 2);
-        when(timeSlotService.list(any(), any(), any(), anyBoolean(), any()))
-                .thenReturn(new PageImpl<>(List.of(slot)));
+                mockMvc.perform(post("/api/resources/1/time-slots")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {"startAt":"2026-12-20T10:00:00Z","endAt":"2026-12-20T11:00:00Z","capacity":2}
+                                                """))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.id").value(10))
+                                .andExpect(jsonPath("$.availableSpots").value(2));
+        }
 
-        mockMvc.perform(get("/api/time-slots?resourceId=1&availableOnly=true"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].resourceCode").value("LAB-01"));
-    }
+        @Test
+        @WithMockUser(roles = "USER")
+        void userCanListTimeSlots() throws Exception {
+                var slot = new TimeSlotResponse(
+                                10L, 1L, "LAB-01",
+                                Instant.parse("2026-12-20T10:00:00Z"),
+                                Instant.parse("2026-12-20T11:00:00Z"),
+                                2, 0, 2);
+                when(timeSlotService.list(any(), any(), any(), anyBoolean(), any()))
+                                .thenReturn(new PageImpl<>(List.of(slot)));
+
+                mockMvc.perform(get("/api/time-slots?resourceId=1&availableOnly=true"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.content[0].resourceCode").value("LAB-01"));
+        }
 }

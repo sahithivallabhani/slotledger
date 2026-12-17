@@ -6,6 +6,7 @@ import com.slotledger.auth.security.JwtAuthenticationFilter;
 import com.slotledger.auth.security.JwtService;
 import com.slotledger.auth.service.AuthService;
 import com.slotledger.common.error.GlobalExceptionHandler;
+import com.slotledger.common.redis.RateLimiterService;
 import com.slotledger.common.web.RequestIdFilter;
 import com.slotledger.config.SecurityConfig;
 import com.slotledger.user.domain.UserRole;
@@ -26,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = AuthController.class)
-@Import({SecurityConfig.class, JwtAuthenticationFilter.class, GlobalExceptionHandler.class, RequestIdFilter.class})
+@Import({ SecurityConfig.class, JwtAuthenticationFilter.class, GlobalExceptionHandler.class, RequestIdFilter.class })
 @ActiveProfiles("test")
 class AuthControllerTest {
 
@@ -39,6 +40,9 @@ class AuthControllerTest {
     @MockitoBean
     private JwtService jwtService;
 
+    @MockitoBean
+    private RateLimiterService rateLimiterService;
+
     @Test
     void registerReturnsCreatedAndRequestId() throws Exception {
         var response = new AuthResponse(
@@ -49,11 +53,11 @@ class AuthControllerTest {
         when(authService.register(any())).thenReturn(response);
 
         mockMvc.perform(post("/api/auth/register")
-                        .header(RequestIdFilter.REQUEST_ID_HEADER, "req-auth-1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"alice@example.com","fullName":"Alice","password":"Password123"}
-                                """))
+                .header(RequestIdFilter.REQUEST_ID_HEADER, "req-auth-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email":"alice@example.com","fullName":"Alice","password":"Password123"}
+                        """))
                 .andExpect(status().isCreated())
                 .andExpect(header().string(RequestIdFilter.REQUEST_ID_HEADER, "req-auth-1"))
                 .andExpect(jsonPath("$.accessToken").value("jwt-123"))
@@ -63,11 +67,11 @@ class AuthControllerTest {
     @Test
     void registerReturnsValidationErrorWithRequestId() throws Exception {
         mockMvc.perform(post("/api/auth/register")
-                        .header(RequestIdFilter.REQUEST_ID_HEADER, "req-auth-bad")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"not-an-email","fullName":"","password":"short"}
-                                """))
+                .header(RequestIdFilter.REQUEST_ID_HEADER, "req-auth-bad")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email":"not-an-email","fullName":"","password":"short"}
+                        """))
                 .andExpect(status().isBadRequest())
                 .andExpect(header().string(RequestIdFilter.REQUEST_ID_HEADER, "req-auth-bad"))
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))

@@ -1,5 +1,6 @@
 package com.slotledger.common.error;
 
+import com.slotledger.common.redis.RateLimiterService;
 import com.slotledger.common.web.RequestIdFilter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -10,6 +11,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -22,19 +24,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = GlobalExceptionHandlerTest.DummyValidationController.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import({GlobalExceptionHandler.class, RequestIdFilter.class})
+@Import({ GlobalExceptionHandler.class, RequestIdFilter.class })
 @ActiveProfiles("test")
 class GlobalExceptionHandlerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
+    @MockitoBean
+    private RateLimiterService rateLimiterService;
+
     @Test
     void validationErrorIncludesRequestIdAndFieldErrors() throws Exception {
         mockMvc.perform(post("/test/validate")
-                        .header(RequestIdFilter.REQUEST_ID_HEADER, "req-test-123")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                .header(RequestIdFilter.REQUEST_ID_HEADER, "req-test-123")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(header().string(RequestIdFilter.REQUEST_ID_HEADER, "req-test-123"))
                 .andExpect(jsonPath("$.status").value(400))
